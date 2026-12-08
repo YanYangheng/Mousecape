@@ -1,5 +1,6 @@
 #import "SCMThemeController.h"
 #import "SCMSettingsDefaults.h"
+#import "SCMPreferences.h"
 #import "MCDefs.h"
 #import "apply.h"
 #import <ServiceManagement/ServiceManagement.h>
@@ -44,8 +45,19 @@
 }
 @end
 
+// Explicitly route the red window button through the saved close policy.
+@interface SCMMainWindow : NSWindow
+@property(copy) void (^closeAction)(void);
+@end
+@implementation SCMMainWindow
+- (void)performClose:(id)sender {
+    if (self.closeAction) self.closeAction(); else [super performClose:sender];
+}
+@end
+
 @interface SCMThemeController () <NSTextFieldDelegate>
-@property NSUserDefaults *settings;
+@property SCMPreferences *settings;
+@property NSPopUpButton *closePopup;
 @property NSStatusItem *statusItem;
 @property NSWindow *settingsWindow;
 @property NSButton *loginCheckbox;
@@ -86,26 +98,22 @@
     button.frame = rect; [view addSubview:button]; return button;
 }
 - (instancetype)init {
-    NSWindow *window = [[NSWindow alloc] initWithContentRect:NSMakeRect(0,0,416,384)
+    SCMMainWindow *window = [[SCMMainWindow alloc] initWithContentRect:NSMakeRect(0,0,416,384)
         styleMask:(NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskMiniaturizable | NSWindowStyleMaskResizable)
         backing:NSBackingStoreBuffered defer:NO];
     if (!(self = [super initWithWindow:window])) return nil;
     window.appearance = [NSAppearance appearanceNamed:NSAppearanceNameDarkAqua];
+    __weak SCMThemeController *weakSelf = self;
+    window.closeAction = ^{ SCMThemeController *owner = weakSelf; if (owner) [owner windowShouldClose:owner.window]; };
     window.delegate = self; window.title = @"普通的鼠标指针";
     window.titleVisibility = NSWindowTitleHidden;
     window.contentMinSize = NSMakeSize(416,384);
     window.contentMaxSize = NSMakeSize(416,384);
     window.backgroundColor = [NSColor colorWithSRGBRed:25.0/255 green:23.0/255 blue:45.0/255 alpha:1];
     window.hasShadow = YES; [window center];
-    self.settings = [[NSUserDefaults alloc] initWithSuiteName:@"com.yanyangheng.Mousecape"];
-    if (![self.settings boolForKey:@"SCMMigratedSettings"]) {
-        NSDictionary *old = [[NSUserDefaults standardUserDefaults] persistentDomainForName:@"com.alexzielenski.Mousecape"];
-        for (NSString *key in @[@"SCMDefaultSize",@"SCMCloseToStatusBar"])
-            if (old[key]) [self.settings setObject:old[key] forKey:key];
-        [self.settings setBool:YES forKey:@"SCMMigratedSettings"];
-    }
-    [self.settings registerDefaults:@{@"SCMDefaultSize":@32, @"SCMCloseToStatusBar":@NO}];
-    [self.settings setInteger:SCMDefaultCursorSize([self.settings objectForKey:@"SCMDefaultSize"]) forKey:@"SCMDefaultSize"];
+    NSURL *folder = [[NSFileManager.defaultManager URLsForDirectory:NSApplicationSupportDirectory inDomains:NSUserDomainMask].firstObject URLByAppendingPathComponent:@"com.yanyangheng.Mousecape" isDirectory:YES];
+    self.settings = [[SCMPreferences alloc] initWithURL:[folder URLByAppendingPathComponent:@"settings.plist"]];
+    [self persistSettings];
     self.theme = [NSDictionary dictionaryWithContentsOfFile:[self asset:@"Theme.cape"]];
     self.snapshots = [NSMutableDictionary dictionary]; self.changed = [NSMutableArray array];
     NSView *v = window.contentView;
@@ -229,7 +237,24 @@
     self.previewIndex = (self.previewIndex+1) % self.previewFrames.count;
     self.preview.image = self.previewFrames[self.previewIndex];
 }
+- (BOOL)persistSettings {
+    NSError *error = nil;
+    if ([self.settings save:&error]) return YES;
+    NSLog(@"SCM settings save failed: %@",error);
+    NSAlert *alert = [NSAlert alertWithError:error]; [alert runModal]; return NO;
+}
+- (BOOL)saveSettingsPage {
+    if (self.settingsWindow) {
+        [self.settingsWindow makeFirstResponder:nil];
+        [self controlTextDidEndEditing:nil];
+        [self.settings setBool:self.closePopup.indexOfSelectedItem == 1 forKey:@"SCMCloseToStatusBar"];
+        [self.settings setBool:self.loginCheckbox.state == NSControlStateValueOn forKey:@"SCMLoginEnabled"];
+    }
+    return [self persistSettings];
+}
 - (BOOL)windowShouldClose:(NSWindow *)sender {
+    if (sender == self.settingsWindow) return [self saveSettingsPage];
+    if (![self saveSettingsPage]) return NO;
     if ([self.settings boolForKey:@"SCMCloseToStatusBar"]) {
         [self.window orderOut:nil]; [self.settingsWindow orderOut:nil];
         [NSApp setActivationPolicy:NSApplicationActivationPolicyAccessory];
@@ -284,10 +309,11 @@
 - (void)showSettings:(id)sender {
     if (!self.settingsWindow) {
         self.settingsWindow = [[NSWindow alloc] initWithContentRect:NSMakeRect(0,0,390,204) styleMask:NSWindowStyleMaskTitled | NSWindowStyleMaskClosable backing:NSBackingStoreBuffered defer:NO];
-        self.settingsWindow.title = @"设置"; self.settingsWindow.releasedWhenClosed = NO;
+        self.settingsWindow.delegate = self; self.settingsWindow.title = @"设置"; self.settingsWindow.releasedWhenClosed = NO;
         NSView *v = self.settingsWindow.contentView;
         NSTextField *closeLabel = [NSTextField labelWithString:@"点击关闭按钮时"]; closeLabel.frame = NSMakeRect(24,105,140,22); [v addSubview:closeLabel];
         NSPopUpButton *close = [[NSPopUpButton alloc] initWithFrame:NSMakeRect(170,101,196,28) pullsDown:NO];
+        self.closePopup = close;
         [close addItemsWithTitles:@[@"直接退出",@"隐藏到状态栏"]];
         [close selectItemAtIndex:[self.settings boolForKey:@"SCMCloseToStatusBar"] ? 1 : 0];
         close.target = self; close.action = @selector(closePreference:); [v addSubview:close];
@@ -312,11 +338,14 @@
         SMAppServiceStatus status = SMAppService.mainAppService.status;
         self.loginCheckbox.state = (status == SMAppServiceStatusEnabled || status == SMAppServiceStatusRequiresApproval) ? NSControlStateValueOn : NSControlStateValueOff;
     } else { self.loginCheckbox.enabled = NO; self.loginCheckbox.toolTip = @"登录启动需要 macOS 13 或更高版本"; }
+    [self.settings setBool:self.loginCheckbox.state == NSControlStateValueOn forKey:@"SCMLoginEnabled"];
+    [self persistSettings];
     [self.defaultSizeField.window makeFirstResponder:nil];
     [self.settingsWindow makeKeyAndOrderFront:nil]; [NSApp activateIgnoringOtherApps:YES];
 }
 - (void)closePreference:(NSPopUpButton *)sender {
     [self.settings setBool:sender.indexOfSelectedItem == 1 forKey:@"SCMCloseToStatusBar"];
+    [self persistSettings];
 }
 - (void)loginPreference:(NSButton *)sender {
     if (@available(macOS 13.0,*)) {
@@ -338,6 +367,8 @@
         BOOL ok = enable ? [service registerAndReturnError:&error] : [service unregisterAndReturnError:&error];
         SMAppServiceStatus status = service.status;
         sender.state = status == SMAppServiceStatusEnabled || status == SMAppServiceStatusRequiresApproval ? NSControlStateValueOn : NSControlStateValueOff;
+        [self.settings setBool:sender.state == NSControlStateValueOn forKey:@"SCMLoginEnabled"];
+        [self persistSettings];
         if (status == SMAppServiceStatusRequiresApproval) {
             [SMAppService openSystemSettingsLoginItems]; return;
         }
@@ -357,16 +388,19 @@
     if ([scanner scanInteger:&number] && scanner.isAtEnd && number >= 16 && number <= 128) {
         self.defaultSizeStepper.integerValue = number;
         [self.settings setInteger:number forKey:@"SCMDefaultSize"];
+    [self persistSettings];
     }
 }
 - (void)controlTextDidEndEditing:(NSNotification *)notification {
     NSInteger number = self.defaultSizeField.stringValue.length && self.defaultSizeField.integerValue != 0 ? MIN(128,MAX(16,self.defaultSizeField.integerValue)) : 32;
     self.defaultSizeField.integerValue = number; self.defaultSizeStepper.integerValue = number;
     [self.settings setInteger:number forKey:@"SCMDefaultSize"];
+    [self persistSettings];
 }
 - (void)stepSize:(NSStepper *)sender {
     self.defaultSizeField.integerValue = sender.integerValue;
     [self.settings setInteger:sender.integerValue forKey:@"SCMDefaultSize"];
+    [self persistSettings];
 }
 
 - (void)minimize:(id)sender { [self.window miniaturize:sender]; }

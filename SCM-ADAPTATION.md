@@ -33,3 +33,7 @@ Bundle and preferences suite: com.yanyangheng.Mousecape. macOS stores preference
 The process owns an exclusive flock on ~/Library/Application Support/com.yanyangheng.Mousecape/instance.lock before theme/controller initialization. The file is intentionally not unlinked, and the kernel releases ownership on process exit. Duplicate startup shows “程序已经打开了” with “重新打开” and “取消”. Reopen asks prior instances to terminate normally, allowing restoration; it waits up to ten seconds and never force-kills an instance that refuses termination. New cursor application is blocked until both old-process termination and lock acquisition succeed.
 
 Settings order: login, close action, default size. Status item width 20pt; template symbol 14pt. Build and diff checks passed. Runtime lsof confirmed exclusive lock ownership; duplicate dialog branches were not fully UI-verified because the UI tool failed to resolve the new bundle ID while older builds remained running.
+
+## Settings persistence fix (1.0.1)
+
+Settings now use an explicit atomic plist at ~/Library/Application Support/com.yanyangheng.Mousecape/settings.plist. Missing files create login=false, close-to-status-bar=true, size=32. Old defaults suites no longer override first-run rules. Each edit saves immediately; settings-window close commits all controls and saves again. Write failures are reported. The main window explicitly routes performClose through the saved policy; closing settings never triggers main-window exit policy. Regression tests cover file creation and repeated save/reload of close action and size.

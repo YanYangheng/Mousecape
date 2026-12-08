@@ -71,3 +71,6 @@ xcshareddata
 
 # macOS Finder metadata
 .DS_Store
+
+# Local distribution output
+dist/

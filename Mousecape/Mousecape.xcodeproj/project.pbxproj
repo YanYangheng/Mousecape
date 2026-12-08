@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+ A20000000000000000000001 = {isa = PBXBuildFile; fileRef = A20000000000000000000002; };
  A10000000000000000000001 = {isa = PBXBuildFile; fileRef = A10000000000000000000002; };
  A10000000000000000000003 = {isa = PBXBuildFile; fileRef = A10000000000000000000004; };
 		FA04886C189F58B1001F3AB5 /* Edit.xib in Resources */ = {isa = PBXBuildFile; fileRef = FA048868189F58B1001F3AB5 /* Edit.xib */; };
@@ -235,6 +236,8 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+ A20000000000000000000002 = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = SCMPreferences.m; sourceTree = "<group>"; };
+ A20000000000000000000003 = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = SCMPreferences.h; sourceTree = "<group>"; };
  A10000000000000000000002 = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = SCMThemeController.m; sourceTree = "<group>"; };
  A10000000000000000000004 = {isa = PBXFileReference; lastKnownFileType = folder; path = SCMTheme; sourceTree = "<group>"; };
  A10000000000000000000005 = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = SCMThemeController.h; sourceTree = "<group>"; };
@@ -522,6 +525,7 @@
 				FAAEF8EE189EB32700145DF8 /* external */,
 				FAC69F76189D603C00BC829D /* MCAppDelegate.h */,
 				FAC69F77189D603C00BC829D /* MCAppDelegate.m */,
+ A20000000000000000000002, A20000000000000000000003,
  A10000000000000000000002, A10000000000000000000004, A10000000000000000000005,
 				FAC69FD7189D623C00BC829D /* Mousecape-Prefix.pch */,
 				FA048868189F58B1001F3AB5 /* Edit.xib */,
@@ -999,6 +1003,7 @@
 				FAEE653618A047E8003AA182 /* MMAnimatingImageView.m in Sources */,
 				FAEE653318A047E8003AA182 /* MCCursorLibrary.m in Sources */,
 				FAC69F78189D603C00BC829D /* MCAppDelegate.m in Sources */,
+ A20000000000000000000001,
  A10000000000000000000001,
 				FAEE653918A048EA003AA182 /* MCSpriteLayer.m in Sources */,
 				FAEE652F18A047E8003AA182 /* MCLibraryController.m in Sources */,
@@ -1240,7 +1245,7 @@
 		FAC69F93189D603C00BC829D /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
-				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon2;
+				ASSETCATALOG_COMPILER_APPICON_NAME = SCMIcon;
 				CODE_SIGN_ENTITLEMENTS = Mousecape/Mousecape.entitlements;
 				CODE_SIGN_IDENTITY = "-";
 				CODE_SIGN_STYLE = Manual;
@@ -1265,7 +1270,7 @@
 		FAC69F94189D603C00BC829D /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
-				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon2;
+				ASSETCATALOG_COMPILER_APPICON_NAME = SCMIcon;
 				CODE_SIGN_ENTITLEMENTS = Mousecape/Mousecape.entitlements;
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
