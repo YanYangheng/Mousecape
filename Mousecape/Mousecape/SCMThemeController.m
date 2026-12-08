@@ -296,7 +296,7 @@
 - (void)statusClicked:(id)sender {
     if (NSApp.currentEvent.type != NSEventTypeRightMouseUp) { [self showMainWindow:nil]; return; }
     NSMenu *menu = [[NSMenu alloc] init];
-    self.cursorMenuItem = [[NSMenuItem alloc] initWithTitle:self.changed.count ? @"关闭光标效果" : @"开启光标效果" action:@selector(toggle:) keyEquivalent:@""];
+    self.cursorMenuItem = [[NSMenuItem alloc] initWithTitle:@"光标效果" action:@selector(toggle:) keyEquivalent:@""];
     self.cursorMenuItem.target = self; self.cursorMenuItem.state = self.changed.count ? NSControlStateValueOn : NSControlStateValueOff;
     [menu addItem:self.cursorMenuItem];
     NSMenuItem *show = [menu addItemWithTitle:@"打开主界面" action:@selector(showMainWindow:) keyEquivalent:@""]; show.target = self;
