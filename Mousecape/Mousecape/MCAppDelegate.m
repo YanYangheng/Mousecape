@@ -7,6 +7,8 @@
 //
 
 #import "MCAppDelegate.h"
+#import "SCMThemeController.h"
+extern int SCMAcquireInstanceLock(void);
 #import <Security/Security.h>
 #import <ServiceManagement/ServiceManagement.h>
 #import "MCCursorLibrary.h"
@@ -16,6 +18,8 @@
 
 @interface MCAppDelegate () {
     MASPreferencesWindowController *_preferencesWindowController;
+    SCMThemeController *_themeController;
+    int _instanceLock;
 }
 @property (readonly) MASPreferencesWindowController *preferencesWindowController;
 - (void)configureHelperToolMenuItem;
@@ -25,22 +29,39 @@
 @dynamic preferencesWindowController;
 
 - (void)applicationWillFinishLaunching:(NSNotification *)notification {
-    self.libraryWindowController = [[MCLibraryWindowController alloc] initWithWindowNibName:@"Library"];
-    [self.libraryWindowController loadWindow];
+    // Wait for AppKit registration before showing a duplicate-launch alert.
 }
-
-- (void)applicationDidFinishLaunching:(NSNotification *)aNotification {
-    [self configureHelperToolMenuItem];
-    [self.libraryWindowController showWindow:self];
-    
-    // Re-apply currently applied cape
-    if (self.libraryWindowController.libraryViewController.libraryController.appliedCape != NULL) {
-        [self.libraryWindowController.libraryViewController.libraryController applyCape:self.libraryWindowController.libraryViewController.libraryController.appliedCape];
+- (void)applicationDidFinishLaunching:(NSNotification *)notification {
+    _instanceLock = SCMAcquireInstanceLock();
+    if (_instanceLock < 0) exit(0);
+    _themeController = [[SCMThemeController alloc] init];
+    [_themeController startApplication];
+}
+- (void)showLibrary:(id)sender {
+    if (!self.libraryWindowController) {
+        self.libraryWindowController = [[MCLibraryWindowController alloc] initWithWindowNibName:@"Library"];
+        [self.libraryWindowController loadWindow];
     }
+    [self.libraryWindowController showWindow:sender];
+}
+- (NSApplicationTerminateReply)applicationShouldTerminate:(NSApplication *)sender {
+    if ([_themeController restoreTheme]) {
+        if ([NSProcessInfo.processInfo.arguments containsObject:@"--verify-startup"]) NSLog(@"SCM exit verification: cursor restoration succeeded");
+        return NSTerminateNow;
+    }
+    NSAlert *alert = [[NSAlert alloc] init];
+    alert.messageText = @"指针恢复未完成";
+    alert.informativeText = @"请重试恢复后再退出，避免留下未恢复的指针。";
+    [alert runModal];
+    return NSTerminateCancel;
 }
 
 - (BOOL)applicationShouldTerminateAfterLastWindowClosed:(NSApplication *)sender {
-    return YES;
+    return NO;
+}
+
+- (BOOL)applicationShouldHandleReopen:(NSApplication *)sender hasVisibleWindows:(BOOL)visible {
+    [_themeController showMainWindow:nil]; return YES;
 }
 
 - (BOOL)application:(NSApplication *)sender openFile:(NSString *)filename {
@@ -114,6 +135,7 @@
 #pragma mark - Interface Actions
 
 - (IBAction)restoreCape:(id)sender {
+    [_themeController restoreTheme];
     [self.libraryWindowController.libraryViewController.libraryController restoreCape];
 }
 

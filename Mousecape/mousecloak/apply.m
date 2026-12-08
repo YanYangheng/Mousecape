@@ -12,7 +12,7 @@
 #import "MCPrefs.h"
 #import "NSBitmapImageRep+ColorSpace.h"
 
-BOOL applyCursorForIdentifier(NSUInteger frameCount, CGFloat frameDuration, CGPoint hotSpot, CGSize size, NSArray *images, NSString *ident, NSUInteger repeatCount) {
+static BOOL registerCursor(NSUInteger frameCount, CGFloat frameDuration, CGPoint hotSpot, CGSize size, NSArray *images, NSString *ident, BOOL instantly) {
     if (frameCount > 24 || frameCount < 1) {
         MMLog(BOLD RED "Frame count of %s out of range [1...24]", ident.UTF8String);
         return NO;
@@ -23,7 +23,7 @@ BOOL applyCursorForIdentifier(NSUInteger frameCount, CGFloat frameDuration, CGPo
     CGError err = CGSRegisterCursorWithImages(CGSMainConnectionID(),
                                               idenfifier,
                                               true,
-                                              true,
+                                              instantly,
                                               size,
                                               hotSpot,
                                               frameCount,
@@ -34,7 +34,11 @@ BOOL applyCursorForIdentifier(NSUInteger frameCount, CGFloat frameDuration, CGPo
     return (err == kCGErrorSuccess);
 }
 
-BOOL applyCapeForIdentifier(NSDictionary *cursor, NSString *identifier, BOOL restore) {
+BOOL applyCursorForIdentifier(NSUInteger frameCount, CGFloat frameDuration, CGPoint hotSpot, CGSize size, NSArray *images, NSString *ident, NSUInteger repeatCount) {
+    return registerCursor(frameCount, frameDuration, hotSpot, size, images, ident, YES);
+}
+
+static BOOL applyCapeWithRefresh(NSDictionary *cursor, NSString *identifier, BOOL restore, BOOL instantly) {
     if (!cursor || !identifier) {
         NSLog(@"bad seed");
         return NO;
@@ -107,7 +111,15 @@ BOOL applyCapeForIdentifier(NSDictionary *cursor, NSString *identifier, BOOL res
         }
     }
     
-    return applyCursorForIdentifier(frameCount.unsignedIntegerValue, frameDuration.doubleValue, hotSpot, size, images, identifier, 0);
+    return registerCursor(frameCount.unsignedIntegerValue, frameDuration.doubleValue, hotSpot, size, images, identifier, instantly);
+}
+
+// A theme contains many cursor roles. Do not display each role as it is registered.
+BOOL applyCapeForIdentifierDeferred(NSDictionary *cursor, NSString *identifier, BOOL restore) {
+    return applyCapeWithRefresh(cursor, identifier, restore, NO);
+}
+BOOL applyCapeForIdentifier(NSDictionary *cursor, NSString *identifier, BOOL restore) {
+    return applyCapeWithRefresh(cursor, identifier, restore, YES);
 }
 
 BOOL applyCape(NSDictionary *dictionary) {

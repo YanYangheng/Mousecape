@@ -68,3 +68,6 @@ fastlane/test_output
 
 iOSInjectionProject/
 xcshareddata
+
+# macOS Finder metadata
+.DS_Store
